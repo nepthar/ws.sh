@@ -6,8 +6,7 @@ if [[ -z "$BASH_VERSION" ]]; then
   return 1
 fi
 
-(return 0 2>/dev/null) && sourced=true || sourced=false
-if [[ "$sourced" == "false" ]]; then
+if ! (return 0 2>/dev/null); then
   echo "ws.sh: init.bash must be sourced rather than run" >&2
   exit 1
 fi
@@ -124,8 +123,8 @@ ws.help() {
   echo "$workspace workspace Commands:"
   grep -E "^(##|${ws_prefix}\.)" "$ws_file" | while read -r line; do
     case "$line" in
-      '##'* ) help="${line:3}" ;;
-      "${ws_prefix}"* ) printf " - %-20s %s\n" "${line%%\(*}" "$help" ;;
+      '##'* ) helptext="${line:3}" ;;
+      "${ws_prefix}"* ) printf " - %-20s %s\n" "${line%%\(*}" "$helptext" ;;
     esac
   done
 }
@@ -135,7 +134,8 @@ ws.help() {
 ws.ls() {
   echo "Spaces in ${ws_spaces}:"
   for f in "${ws_spaces}"/*.ws; do
-    [[ -e "$f" ]] && echo "  ${f##*/}" | sed 's/\.ws$//'
+    [[ -e "$f" ]] || continue
+    local base="${f##*/}"; echo "  ${base%.ws}"
   done
 }
 
@@ -182,6 +182,19 @@ ws.new() {
   ws.add
 }
 
+## ws.refresh
+## Re-source the current workspace file, picking up any changes
+ws.refresh() {
+  local file="$ws_file"
+  unset workspace
+  if ws.enter "$file"; then
+    echo "Refreshed workspace from ${file}"
+  else
+    echo "Failed. Workspace is likely in a broken state." >&2
+    return 1
+  fi
+}
+
 ## ws.enter (name/filename)
 ## Enter into a workspace. If (name/filename) is provided, it will be looked up
 ## in linked workspaces. If not, the workspace in the current dir will be used.
@@ -223,17 +236,6 @@ ws.enter() {
   alias ,=_ws.active
   alias ,,=ws.refresh
   complete -W "${ws_funcs[*]}" ,
-
-  # Define refresh function within the workspace context
-  ws.refresh() {
-    unset workspace
-    if ws.enter "$ws_file"; then
-      echo "Refreshed workspace from ${ws_file}"
-    else
-      echo "Failed. Workspace is likely in a broken state." >&2
-      return 1
-    fi
-  }
 }
 
 ## ws.add

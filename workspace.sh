@@ -14,6 +14,11 @@ ws.say-hello() {
 if [[ "$0" == *workspace.sh ]]; then
   funcname="${workspace}.${1}"
   shift 1
-  cd $(dirname $0)
-  $funcname "$@"
+  cd "$(dirname "$0")"
+  if type -t "$funcname" &>/dev/null; then
+    $funcname "$@"
+  else
+    echo "Command not found: $funcname" >&2
+    exit 1
+  fi
 fi
