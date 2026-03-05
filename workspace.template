@@ -24,7 +24,7 @@ workspace="{NAME}"
 
 help() {
   echo "Available commands:" >&2
-  grep -E "^(##'{NAME}'.)" "$0" | while read -r line; do
+  grep -E "^(##|{NAME}\.)" "$0" | while read -r line; do
     case "$line" in
       '##'* ) help="${line:3}" ;;
       '{NAME}'* ) printf " - %-20s %s\n" "${line%%\(*}" "$help" >&2 ;;
@@ -36,7 +36,7 @@ help() {
 if [[ "$0" == *workspace.sh ]]; then
   funcname="${workspace}.${1}"
   shift 1
-  cd $(dirname $0)
+  cd "$(dirname "$0")"
   if type -t "$funcname" &>/dev/null; then
     $funcname "$@"
   else

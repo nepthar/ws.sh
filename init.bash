@@ -13,13 +13,6 @@ if [[ "$sourced" == "false" ]]; then
 fi
 
 
-# # Ensure that this is being sourced by bash, rather than being run
-# # directly as a script or otherwise in a different shell.
-# if (return 0 2>/dev/null) [[ "$0" != "-bash" ]]; then
-#   echo "ws.sh: init.bash must be sourced by bash rather than run"
-#   return
-# fi
-
 # Use the path of this file to determine where ws.sh is installed to.
 if [[ $BASH_SOURCE == *"/ws.sh/init.bash" ]]; then
   ws_root="${BASH_SOURCE%%/init.bash}"
@@ -91,7 +84,7 @@ _ws.active() {
 _ws.inactive() {
   case "$1" in
     "new") shift; ws.new "$@" ;;
-    "add") ws.add "$2" ;;
+    "add") ws.add ;;
     *) ws.enter "$@" ;;
   esac
 }
@@ -99,15 +92,16 @@ _ws.inactive() {
 _ws.tab_comp_inactive() {
   local cur=${COMP_WORDS[COMP_CWORD]}
   local words=()
-  
-  # Use nullglob to handle case when no files match
+  local restore_nullglob=false
+
+  shopt -q nullglob || restore_nullglob=true
   shopt -s nullglob
   for file in "${ws_spaces}"/*.ws; do
     words+=("${file##*/}")
     words[-1]="${words[-1]%.ws}"
   done
-  shopt -u nullglob
-  
+  $restore_nullglob && shopt -u nullglob
+
   COMPREPLY=($(compgen -W "${words[*]}" -- "$cur"))
 }
 
@@ -140,7 +134,24 @@ ws.help() {
 ## List known workspaces
 ws.ls() {
   echo "Spaces in ${ws_spaces}:"
-  ls -1 "${ws_spaces}"
+  for f in "${ws_spaces}"/*.ws; do
+    [[ -e "$f" ]] && echo "  ${f##*/}" | sed 's/\.ws$//'
+  done
+}
+
+## ws.rm (name)
+## Remove a known workspace link by name
+ws.rm() {
+  local name="${1:?Usage: ws.rm <name>}"
+  local linkname="${ws_spaces}/${name}.ws"
+
+  if [[ ! -L "$linkname" ]]; then
+    echo "No known workspace: $name" >&2
+    return 1
+  fi
+
+  rm "$linkname"
+  echo "Removed $name"
 }
 
 ## ws.new (name)
@@ -205,11 +216,12 @@ ws.enter() {
     declare -F | 
     cut -d' ' -f3 | 
     grep "^${ws_prefix}\." | 
-    sed -e "s/^${ws_prefix}\.//" -e "s/^root\.//"
+    sed -e "s/^${ws_prefix}\.//"
   )
 
   # Set up command alias and tab completion
   alias ,=_ws.active
+  alias ,,=ws.refresh
   complete -W "${ws_funcs[*]}" ,
 
   # Define refresh function within the workspace context
