@@ -1,24 +1,29 @@
 #!/usr/bin/env bash
-workspace="ws"
+workspace="wssh"
 
-# Shell Workspace File
-# This is designed to be used with github.com/nepthar/ws.sh for "magic",
-# it can be sourced from bash, or it can be executed directly.
+# Workspace for ws.sh itself. Named "wssh" because ws.sh's own functions
+# already use the `ws.` prefix.
 
-# Variables & Functions
-ws.say-hello() {
-  echo "Hello from $workspace in $PWD"
+## Run the tests
+wssh.test() {
+  ./test/run.sh
 }
 
-# Run a command if this is being executed instead of sourced.
-if [[ "$0" == *workspace.sh ]]; then
-  funcname="${workspace}.${1}"
-  shift 1
+## Print the dispatch block, for pasting into an existing workspace.sh
+wssh.stanza() {
+  sed -n '/^# Run a command when/,$p' workspace.template
+}
+
+
+# Run a command when this file is executed rather than sourced. Keep this last.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  set -euo pipefail
   cd "$(dirname "$0")"
-  if type -t "$funcname" &>/dev/null; then
-    $funcname "$@"
+  if declare -F "$workspace.${1:-}" >/dev/null; then
+    "$workspace.$1" "${@:2}"
   else
-    echo "Command not found: $funcname" >&2
+    echo "$workspace commands:" >&2
+    awk -F'[.(]' -v ws="$workspace" '/^## /{help=substr($0,4)} $1==ws{printf "  %-16s %s\n",$2,help; help=""}' "$0" >&2
     exit 1
   fi
 fi

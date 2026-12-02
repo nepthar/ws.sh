@@ -3,44 +3,32 @@ workspace="{NAME}"
 
 # Shell Workspace File
 # ====================
-# This is designed to be used with github.com/nepthar/ws.sh for "magic",
-# it can be sourced from bash, or it can be executed directly.
+# Works with github.com/nepthar/ws.sh, and on its own:
+#
+#   ./workspace.sh say-hello     # run a command
+#   ./workspace.sh               # list the commands
+#
+# Commands are functions named {NAME}.<command>, and the `## ` line above one
+# is its help text. Each command runs in its own process, from this directory.
+#
+# Anything outside a function runs when you enter the workspace, and again
+# every time a command runs. Put exports here and keep it cheap.
 
-# Variables & "Entry" commands
-# ----------------------------
-# Since this is sourced, any variables or commands
-# defined here will execute when entering the workspace or running this file.
-# export my_dev_key="1234567890"
-
-
-# Functions
-# ---------
-# Any functions deinfed here will be available in the workdspace
-
-## This is the help string for the say-hello function. It starts with two hashes.
+## Say hello, as a demonstration
 {NAME}.say-hello() {
   echo "Hello from $workspace in $PWD"
 }
 
-help() {
-  echo "Available commands:" >&2
-  grep -E "^(##|{NAME}\.)" "$0" | while read -r line; do
-    case "$line" in
-      '##'* ) help="${line:3}" ;;
-      '{NAME}'* ) printf " - %-20s %s\n" "${line%%\(*}" "$help" >&2 ;;
-    esac
-  done
-}
 
-# Run a command if this is being executed instead of sourced.
-if [[ "$0" == *workspace.sh ]]; then
-  funcname="${workspace}.${1}"
-  shift 1
+# Run a command when this file is executed rather than sourced. Keep this last.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  set -euo pipefail
   cd "$(dirname "$0")"
-  if type -t "$funcname" &>/dev/null; then
-    $funcname "$@"
+  if declare -F "$workspace.${1:-}" >/dev/null; then
+    "$workspace.$1" "${@:2}"
   else
-    echo "Command not found: $funcname" >&2
-    help
+    echo "$workspace commands:" >&2
+    awk -F'[.(]' -v ws="$workspace" '/^## /{help=substr($0,4)} $1==ws{printf "  %-16s %s\n",$2,help; help=""}' "$0" >&2
+    exit 1
   fi
 fi
