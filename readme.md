@@ -1,63 +1,96 @@
 ws.sh - Shell Workspaces
 ========================
 
-Workspaces keep your projects organized and easily accessable from the shell as well as provide a place to put commonly used commands and variables. The comma (,) is used as a new command to access workspace functionality. This functionality all lives in a `workspace.sh` file at the root of the project. Some examples of projects that could use a workspace are rails apps and docker-compose projects.
+A workspace is a project directory with a `workspace.sh` at its root. That file
+holds the handful of commands you always end up needing for the project - run
+the tests, tail the logs, rebuild the container - as ordinary bash functions.
+`ws.sh` gives you a comma (`,`) to find those projects and run those commands.
 
-When one "enters" a workspace, the `workspace.sh` file is sourced and the functions within it can be dispatched (with tab completion) with the command command.
+```
+$ , herd                 # enter the herd workspace (a child shell)
+[herd] $ , test          # run herd.test in its own process, from the project root
+[herd] $ ,               # cd back to the project root
+[herd] $ exit            # back to where you started
+```
 
-If the user does not have `ws.sh` then the workspace.sh file simply is a useful, bash-sourceable list of functions related to your project. This was an intentional design choice to ensure usefulness without forcing folks to install another dependency.
-
-## The Comma Command
-`ws.sh` adds a context dependent command aliased to comma (`,`). If you are not currently in a workspace, it will tab complete available workspaces and enter them for you. If you are inside of a workspace, it will tab complete functions found in the workspace.sh file or `cd` to the project root if run without any arguments.
-
-
-## Installation
-Right now, this only supports bash on macos although it may well run other places. Pull requests welcome!
-1) Clone this repository somewhere (ex: `${HOME}/local/ws.sh`).
-2) Source `init.bash` in your `~/.profile`. Be sure to use a full path so ws.sh knows where it's installed. (ex: `source ${HOME}/local/ws.sh/init.bash`)
-3) (optionally) modify your $PS1 to read the `$workspace` environment variable so you can see at a glace which workspace each shell is in.
-
-
-## Usage
-### Create a new workspace for your project:
-1) `$ cd ~/my/project/folder`
-2) `$ ws.new`
+`workspace.sh` is useful on its own. Someone who has never heard of `ws.sh` can
+run `./workspace.sh test` and get exactly what `, test` gives you.
 
 
-### Start working in a workspace:
-1) `$ , [workspace name] or [workspace file]`
-  -  Tab completion works for selecting a workspace. Woohoo!
-  -  The command (,) by itself will return you to the workspace's home
+How it works
+------------
+
+- **Entering** starts a child `bash` that loads your normal profile and then
+  sources `workspace.sh`, so anything at its top level (exports, a greeting)
+  runs. `exit` returns you to the shell you came from, untouched.
+- **Running a command** is `bash workspace.sh <command>`: a fresh process, from
+  the project root, under `set -euo pipefail`. A command cannot change your
+  shell, and a new command works the moment you save the file.
+
+The top level of `workspace.sh` runs on entry *and* on every command, so keep it
+cheap.
 
 
-### Link up the current workspace to `$ws_root/known` for quick access.
-1) `$ ws.add # (from within the workspace)`
+Installation
+------------
+
+1. Clone this repo anywhere.
+2. Source `init.bash` from your `~/.bash_profile` or `~/.bashrc`:
+
+   ```bash
+   source ~/local/ws.sh/init.bash
+   ```
+3. Optionally put `$workspace` in your `$PS1`.
 
 
-### Finish working in a workspace:
-1) Close the shell. There's no "exiting"
+Usage
+-----
 
-### List known registered workspace
-`$ ws.ls`
+| Command | What it does |
+|---|---|
+| `, <name>` | Enter a workspace by known name, directory, or file |
+| `,` | Outside a workspace: enter the one in the current directory |
+| `, <cmd> [args]` | Inside: run a workspace command |
+| `, help` | Inside: list the commands (any unknown command does this) |
+| `,` | Inside: `cd` to the project root |
+| `,,` | Inside: reload the workspace in a fresh shell |
+| `ws.new [name]` | Create a `workspace.sh` here from the template |
+| `ws.add` | Inside: remember this workspace by name (a symlink in `known/`) |
+| `ws.ls` | List known workspaces |
+| `ws.rm <name>` | Forget one |
+| `ws.info` | Show what ws.sh knows about this shell |
+| `ws.enter [name]` | What `,` calls. Inside a workspace, switches to another |
+
+`,,` is only needed after changing the top level of the file, such as an export.
 
 
-There are other commands present here, all prefixed with `ws.`. Check 'em out.
+The workspace.sh file
+---------------------
 
-If you have made changes to the workspace.sh file and would like to
-"re enter" the workspace, `,,` will attempt to refresh things. Note that
-it isn't smart enough to un-define variables and functions that you've
-removed.
+```bash
+#!/usr/bin/env bash
+workspace="myname"
+
+export DATABASE_URL="postgres://localhost/dev"
+
+## Run the test suite
+myname.test() {
+  go test ./...
+}
+
+# Run a command when this file is executed rather than sourced. Keep this last.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  ...
+fi
+```
+
+- Commands are functions named `<workspace>.<command>`.
+- The `## ` line above a function is its help text.
+- The block at the bottom is what makes `./workspace.sh <cmd>` work. It is the
+  same ten lines in every workspace file; copy it from `workspace.template`.
 
 
-## The workspace.sh file
-- This file is sourced every time upon entering a workspace, so any
-commands that are in there will be executed each time.
+Tests
+-----
 
-- Functions using the dot notation of `${workspace}.${function name}`
-(for example: `railsapp.run-tests`) will become discoverable by tab
-completion with the comma command.
-
-- If your workspace name is long, you can change function prefix by
-setting `$ws_pre`.
-
-- Functions just defined normally are handled normally
+`./test/run.sh`, or `, test` from inside this repo's own workspace.
